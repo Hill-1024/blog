@@ -369,10 +369,22 @@ export class SwupHooksManager {
 
 	/**
 	 * 显示 TOC
+	 *
+	 * The rail's visibility is owned by the TOC component: it adds
+	 * `toc-not-ready` whenever there are no usable headings. Revealing it
+	 * unconditionally here re-exposed the empty rail after every Swup
+	 * navigation, while a hard reload kept it hidden.
 	 */
 	private showTOC(): void {
 		const toc = this.getCachedElement(SWUP_SELECTORS.tocWrapper);
-		if (toc) {
+		if (!toc) {
+			return;
+		}
+
+		const tableOfContents = toc.querySelector(
+			SWUP_SELECTORS.tableOfContents,
+		);
+		if (tableOfContents?.getAttribute("data-loaded") === "true") {
 			toc.classList.remove("toc-not-ready");
 		}
 	}
