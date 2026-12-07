@@ -277,7 +277,7 @@ const defaultPostListLayout = siteConfig.postListLayout?.defaultMode || "list";
 						id="toc-wrapper"
 						aria-label="文章目录"
 						class:list={[
-							"pointer-events-auto absolute top-0 hidden w-(--toc-width) -right-(--toc-width) transition lg:block",
+							"pointer-events-auto absolute top-0 hidden w-(--toc-width) -right-(--toc-width) transition lg:block toc-not-ready",
 							{
 								"toc-hide":
 									siteConfig.wallpaperMode.defaultMode ===

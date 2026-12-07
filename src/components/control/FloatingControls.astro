@@ -237,12 +237,19 @@ const { headings = [] } = Astro.props;
 			return Boolean(element && !element.classList.contains("hide"));
 		}
 
+		function hasLoadedDesktopTOC() {
+			return Boolean(
+				document.querySelector(
+					"#toc-wrapper table-of-contents[data-loaded='true']",
+				),
+			);
+		}
+
 		function isControlVisible(key, id) {
 			if (
 				key === "toc" &&
 				(window.innerWidth < 1280 ||
-					(window.innerWidth >= 1800 &&
-						Boolean(document.getElementById("toc-wrapper"))))
+					(window.innerWidth >= 1800 && hasLoadedDesktopTOC()))
 			) {
 				return false;
 			}
@@ -368,7 +375,7 @@ const { headings = [] } = Astro.props;
 					(key !== "toc" ||
 						(window.innerWidth >= 1280 &&
 							(window.innerWidth < 1800 ||
-								!document.getElementById("toc-wrapper")))),
+								!hasLoadedDesktopTOC()))),
 				);
 				item.classList.toggle("fab-lock-collapsed", !isVisible);
 			}
