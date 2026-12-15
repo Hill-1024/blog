@@ -13,7 +13,6 @@ import rehypeComponents from "rehype-components";
 import rehypeExternalLinks from "rehype-external-links";
 import rehypeKatex from "rehype-katex";
 import rehypeSlug from "rehype-slug";
-import remarkDirective from "remark-directive";
 import remarkMath from "remark-math";
 import remarkSectionize from "remark-sectionize";
 
@@ -26,7 +25,10 @@ import { rehypeImageWidth } from "./src/plugins/rehype-image-width.mjs";
 import { rehypeMermaid } from "./src/plugins/rehype-mermaid.mjs";
 import { rehypeWrapTable } from "./src/plugins/rehype-wrap-table.mjs";
 import { remarkContent } from "./src/plugins/remark-content.mjs";
-import { parseDirectiveNode } from "./src/plugins/remark-directive-rehype.js";
+import {
+	parseDirectiveNode,
+	remarkStrictDirective,
+} from "./src/plugins/remark-directive-rehype.js";
 import { remarkFixGithubAdmonitions } from "./src/plugins/remark-fix-github-admonitions.js";
 import { remarkMermaid } from "./src/plugins/remark-mermaid.js";
 
@@ -132,9 +134,9 @@ export default defineConfig({
 	markdown: {
 		remarkPlugins: [
 			remarkMath,
-			remarkContent,
+			remarkStrictDirective,
 			remarkFixGithubAdmonitions,
-			remarkDirective,
+			remarkContent,
 			remarkSectionize,
 			parseDirectiveNode,
 			remarkMermaid,
