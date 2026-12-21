@@ -63,7 +63,13 @@ export default defineConfig({
 			reloadScripts: true,
 			preload: false, // 禁用预加载以提升性能
 			accessibility: true,
-			updateHead: process.env.NODE_ENV === "production",
+			updateHead:
+				process.env.NODE_ENV === "production"
+					? true
+					: {
+							awaitAssets: true,
+							persistTags: 'link[rel="stylesheet"], style',
+						},
 			updateBodyClass: false,
 			globalInstance: true,
 			// 滚动相关配置优化
