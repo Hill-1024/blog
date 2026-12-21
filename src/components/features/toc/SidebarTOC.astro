@@ -158,10 +158,11 @@ import "@/styles/toc.css";
 							item.depth === 0
 								? `<span class="toc-badge toc-badge-index">${escapeHtml(item.badge || "")}</span>`
 								: item.depth === 1
-									? '<span class="toc-badge toc-badge-dot"></span>'
-									: '<span class="toc-badge toc-badge-dot toc-badge-dot-sm"></span>';
+									? '<span class="toc-badge"><span class="toc-badge-dot"></span></span>'
+									: '<span class="toc-badge"><span class="toc-badge-dot toc-badge-dot-sm"></span></span>';
 
-						return `<a href="#${encodeURIComponent(item.id)}" data-no-swup class="toc-item toc-level-${item.depth}" data-depth="${item.depth}" title="${label}">${badge}<span class="toc-label ${item.depth <= 1 ? "toc-label-primary" : "toc-label-secondary"}">${label}</span></a>`;
+						const levelClass = `toc-level-${Math.min(item.depth, 5)}`;
+						return `<a href="#${encodeURIComponent(item.id)}" data-no-swup class="toc-item ${levelClass}" data-depth="${item.depth}" title="${label}">${badge}<span class="toc-label ${item.depth <= 1 ? "toc-label-primary" : "toc-label-secondary"}">${label}</span></a>`;
 					})
 					.join("") +
 				'<span data-sidebar-toc-indicator class="toc-active-indicator" aria-hidden="true"></span>';

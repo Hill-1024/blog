@@ -3,6 +3,8 @@
  * 处理移动端目录的状态管理和交互逻辑
  */
 
+import { getKatakanaBadge } from "../utils/japanese-katakana";
+
 export interface TOCItem {
 	id: string;
 	text: string;
@@ -27,29 +29,6 @@ export interface TOCConfig {
  * 生成目录项
  */
 export function generateTOCItems(config: TOCConfig): TOCItem[] {
-	const japaneseHiragana = [
-		"ア",
-		"イ",
-		"ウ",
-		"エ",
-		"オ",
-		"カ",
-		"キ",
-		"ク",
-		"ケ",
-		"コ",
-		"サ",
-		"シ",
-		"ス",
-		"セ",
-		"ソ",
-		"タ",
-		"チ",
-		"ツ",
-		"テ",
-		"ト",
-	];
-
 	const content = document.querySelector(
 		"#post-container .markdown-content, #post-container .custom-md, .markdown-content, .custom-md, .prose",
 	);
@@ -83,14 +62,10 @@ export function generateTOCItems(config: TOCConfig): TOCItem[] {
 
 		if (depth === 0) {
 			topLevelCount++;
-			if (
-				config.useJapaneseBadge &&
-				topLevelCount - 1 < japaneseHiragana.length
-			) {
-				badge = japaneseHiragana[topLevelCount - 1];
-			} else {
-				badge = topLevelCount.toString();
-			}
+			badge = getKatakanaBadge(
+				topLevelCount - 1,
+				config.useJapaneseBadge,
+			);
 		}
 
 		items.push({ id: heading.id, text, level, depth, badge });
