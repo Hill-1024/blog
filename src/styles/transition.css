@@ -14,39 +14,39 @@
     opacity var(--transition-duration) var(--transition-easing-out);
 }
 
-html:not(.swup-native).is-changing .transition-main {
+html:is(:not(.swup-native), .swup-island-mode).is-changing .transition-main {
   transition:
     opacity var(--transition-duration) var(--transition-easing),
     transform var(--transition-duration) var(--transition-easing);
 }
 
-html:not(.swup-native).is-leaving .transition-main {
+html:is(:not(.swup-native), .swup-island-mode).is-leaving .transition-main {
   transition:
     opacity var(--transition-duration) var(--transition-easing-out),
     transform var(--transition-duration) var(--transition-easing-out);
 }
 
-/* 进入动画 - 纯垂直（仅非 View Transitions 降级路径） */
-html:not(.swup-native).is-animating .transition-main {
+/* 进入动画 - 纯垂直（非 View Transitions 与横幅模式 island 路径） */
+html:is(:not(.swup-native), .swup-island-mode).is-animating .transition-main {
   opacity: 0;
   transform: translateY(var(--transition-translate));
 }
 
-/* 离开动画 - 向上滑出（仅非 View Transitions 降级路径） */
-html:not(.swup-native).is-animating.is-leaving .transition-leaving {
+/* 离开动画 - 向上滑出（非 View Transitions 与横幅模式 island 路径） */
+html:is(:not(.swup-native), .swup-island-mode).is-animating.is-leaving .transition-leaving {
   transform: translateY(calc(var(--transition-translate) * -1));
   opacity: 0;
 }
 
-/* Swup fade 动画（仅非 View Transitions 降级路径） */
-html:not(.swup-native).is-changing .transition-swup-fade {
+/* Swup fade 动画（非 View Transitions 与横幅模式 island 路径） */
+html:is(:not(.swup-native), .swup-island-mode).is-changing .transition-swup-fade {
   transition:
     opacity var(--transition-duration) ease-out,
     transform var(--transition-duration) ease-out;
   will-change: transform, opacity;
 }
 
-html:not(.swup-native).is-animating .transition-swup-fade {
+html:is(:not(.swup-native), .swup-island-mode).is-animating .transition-swup-fade {
   opacity: 0;
   transform: translateY(var(--transition-translate));
 }
@@ -138,9 +138,9 @@ html:not(.swup-native).is-animating .transition-swup-fade {
 }
 
 /* 性能优化：仅在页面实际切换时提升合成层，避免静态页面数十个 .onload-animation 元素常驻 GPU 显存 */
-html:not(.swup-native).is-changing .transition-main,
-html:not(.swup-native).is-animating .transition-main,
-html:not(.swup-native).is-leaving .transition-leaving {
+html:is(:not(.swup-native), .swup-island-mode).is-changing .transition-main,
+html:is(:not(.swup-native), .swup-island-mode).is-animating .transition-main,
+html:is(:not(.swup-native), .swup-island-mode).is-leaving .transition-leaving {
   backface-visibility: hidden;
   will-change: transform, opacity;
 }
@@ -205,7 +205,7 @@ html.is-swup-view-transition .banner-kb {
 :root.is-swup-view-transition::view-transition-group(post-vt-title),
 :root.is-swup-view-transition::view-transition-group(post-vt-description),
 :root.is-swup-view-transition::view-transition-group(post-vt-cover) {
-  animation-duration: 280ms;
+  animation-duration: 320ms;
   animation-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
 }
 
@@ -326,9 +326,9 @@ html.is-theme-transitioning.use-view-transition #main-grid {
 
 /* 移动端性能优化：仅在切页过渡态启用 GPU 合成层 */
 @media (max-width: 767px) {
-  html:not(.swup-native).is-changing .transition-main,
-  html:not(.swup-native).is-animating .transition-main,
-  html:not(.swup-native).is-leaving .transition-leaving {
+  html:is(:not(.swup-native), .swup-island-mode).is-changing .transition-main,
+  html:is(:not(.swup-native), .swup-island-mode).is-animating .transition-main,
+  html:is(:not(.swup-native), .swup-island-mode).is-leaving .transition-leaving {
     -webkit-transform: translateZ(0);
     transform: translateZ(0);
     -webkit-backface-visibility: hidden;

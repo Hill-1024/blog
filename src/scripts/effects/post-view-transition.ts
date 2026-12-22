@@ -12,6 +12,7 @@ export type PostVtPart = (typeof POST_VT_PARTS)[number];
 const VT_ROOT_CLASS = "is-swup-view-transition";
 const VT_SETTLED_ATTR = "data-vt-settled";
 const COVER_DECODE_TIMEOUT_MS = 120;
+const STICKY_NAVBAR_OFFSET_PX = 72;
 
 export interface PostVtVisit {
 	from?: {
@@ -23,6 +24,10 @@ export interface PostVtVisit {
 	};
 	trigger?: {
 		el?: Element;
+	};
+	history?: {
+		popstate?: boolean;
+		direction?: "forwards" | "backwards";
 	};
 	animation?: {
 		animate?: boolean;
@@ -66,7 +71,12 @@ function toCacheKey(rawUrl: string): string {
 
 function hasVisibleRect(el: Element): boolean {
 	const rect = el.getBoundingClientRect();
-	return rect.width > 0 && rect.height > 0;
+	return (
+		rect.width > 0 &&
+		rect.height > 0 &&
+		rect.bottom > STICKY_NAVBAR_OFFSET_PX &&
+		rect.top < window.innerHeight
+	);
 }
 
 function findPartElement(
@@ -155,7 +165,8 @@ export class PostViewTransitionController {
 
 	shouldUseNativeTransition(visit: PostVtVisit | undefined): boolean {
 		return Boolean(
-			visit?.animation?.native &&
+			!document.body.classList.contains("enable-banner") &&
+				visit?.animation?.native &&
 				visit?.animation?.animate &&
 				typeof document.startViewTransition === "function" &&
 				!prefersReducedMotion(),
@@ -239,7 +250,7 @@ export class PostViewTransitionController {
 		let coverImg: HTMLImageElement | null = null;
 		for (const part of active.parts) {
 			const el = findPartElement(targetScope, part);
-			if (!el) {
+			if (!el || !hasVisibleRect(el)) {
 				continue;
 			}
 			el.style.viewTransitionName = `post-vt-${part}`;

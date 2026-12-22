@@ -30,6 +30,11 @@ export interface SwupHookHandlers {
 // 访问对象类型
 type VisitObject = PostVtVisit;
 
+interface SavedScrollPosition {
+	scrollY: number;
+	contentTop: number;
+}
+
 /**
  * Swup 钩子管理器
  * 负责注册和管理所有 Swup 页面过渡钩子
@@ -38,11 +43,142 @@ export class SwupHooksManager {
 	private handlers: SwupHookHandlers;
 	private postViewTransition = new PostViewTransitionController();
 	private isCurrentVisitNative = false;
+	private activeVisit: VisitObject | null = null;
+	private scrollPositionsByIndex = new Map<number, SavedScrollPosition>();
+	private scrollPositionsByUrl = new Map<string, SavedScrollPosition>();
+	private activeHistoryIndex = 0;
+	private activeUrlKey = "";
+	private pendingPopstateScrollByVisit = new WeakMap<object, number>();
 
 	private cachedElements: Map<string, Element | null> = new Map();
 
 	constructor(_bannerEnabled: boolean, handlers: SwupHookHandlers = {}) {
 		this.handlers = handlers;
+		this.syncActiveHistoryState();
+	}
+
+	private getUrlKey(rawUrl: string): string {
+		try {
+			const parsed = new URL(rawUrl, window.location.origin);
+			return parsed.pathname + parsed.search;
+		} catch {
+			return rawUrl;
+		}
+	}
+
+	private getCurrentScrollY(): number {
+		return Math.max(
+			0,
+			window.scrollY || document.documentElement.scrollTop || 0,
+		);
+	}
+
+	private getHistoryIndex(state: unknown): number | null {
+		if (
+			state &&
+			typeof state === "object" &&
+			"index" in state &&
+			typeof (state as { index?: unknown }).index === "number"
+		) {
+			return (state as { index: number }).index;
+		}
+		return null;
+	}
+
+	private isBannerMode(): boolean {
+		return document.body.classList.contains("enable-banner");
+	}
+
+	private syncAnimationModeClass(): void {
+		document.documentElement.classList.toggle(
+			"swup-island-mode",
+			this.isBannerMode(),
+		);
+	}
+
+	private resolveCssLength(expr: string): number {
+		const probe = document.createElement("div");
+		probe.style.cssText = `position:fixed;top:0;left:0;width:0;height:${expr};visibility:hidden;pointer-events:none;`;
+		document.body.appendChild(probe);
+		const px = probe.getBoundingClientRect().height;
+		probe.remove();
+		return px;
+	}
+
+	/**
+	 * 计算页面在当前壁纸模式下的稳定内容区起点（`.absolute.w-full.z-30` 的目标 top）。
+	 * 基于当前模式与目标路由的 CSS 变量解析，避免受切页/切换模式 380–560ms 动画中间值影响。
+	 */
+	private getExpectedContentTop(isHomePage: boolean): number {
+		const rootFontSize =
+			Number.parseFloat(
+				getComputedStyle(document.documentElement).fontSize,
+			) || 16;
+		const isDesktop = window.innerWidth >= 1280;
+		const hasBannerForRoute =
+			this.isBannerMode() && (isDesktop || isHomePage);
+		if (!hasBannerForRoute) {
+			return 5.5 * rootFontSize;
+		}
+		const baseTop = this.resolveCssLength(
+			isHomePage
+				? "var(--home-banner-height)"
+				: "var(--content-banner-height)",
+		);
+		// banner.css 在桌面端横幅模式首页会给 #main-grid 额外加 padding-top: 1rem
+		return baseTop + (isDesktop && isHomePage ? rootFontSize : 0);
+	}
+
+	private resolveTargetScrollY(
+		saved: SavedScrollPosition | undefined,
+		targetUrl: string,
+	): number {
+		if (!saved) {
+			return 0;
+		}
+		if (saved.scrollY <= 1) {
+			return 0;
+		}
+		const targetIsHome = pathsEqual(targetUrl, url("/"));
+		const currentContentTop = this.getExpectedContentTop(targetIsHome);
+		const delta = currentContentTop - saved.contentTop;
+		return Math.max(0, Math.round(saved.scrollY + delta));
+	}
+
+	private syncActiveHistoryState(): void {
+		const idx = this.getHistoryIndex(window.history.state);
+		this.activeHistoryIndex = idx ?? 0;
+		this.activeUrlKey = this.getUrlKey(window.location.href);
+	}
+
+	private saveScrollPosition(index: number, urlKey: string): void {
+		// popstate 时 window.location.pathname 已切到目标页，必须按离开页 urlKey 判定是否为首页
+		const sourcePath = (urlKey || window.location.pathname).split("?")[0];
+		const isHomePage = pathsEqual(sourcePath, url("/"));
+		const entry: SavedScrollPosition = {
+			scrollY: this.getCurrentScrollY(),
+			contentTop: this.getExpectedContentTop(isHomePage),
+		};
+		this.scrollPositionsByIndex.set(index, entry);
+		if (urlKey) {
+			this.scrollPositionsByUrl.set(urlKey, entry);
+		}
+	}
+
+	private getPendingScrollY(visit: unknown): number | null {
+		if (!visit || typeof visit !== "object") {
+			return null;
+		}
+		return this.pendingPopstateScrollByVisit.get(visit) ?? null;
+	}
+
+	private restoreScrollPosition(targetY: number): void {
+		if (Math.abs(this.getCurrentScrollY() - targetY) > 1) {
+			window.scrollTo({
+				top: targetY,
+				behavior: "instant",
+			});
+		}
 	}
 
 	private getCachedElement(selector: string): Element | null {
@@ -71,6 +207,14 @@ export class SwupHooksManager {
 		if (!window.swup) {
 			return;
 		}
+		if ("scrollRestoration" in window.history) {
+			window.history.scrollRestoration = "manual";
+		}
+		this.syncAnimationModeClass();
+		this.syncActiveHistoryState();
+		window.addEventListener("wallpaper-mode-change", () => {
+			this.syncAnimationModeClass();
+		});
 		this.registerHistoryPopstateHook();
 		this.registerLinkClickHook();
 		this.registerAnimationHooks();
@@ -83,7 +227,8 @@ export class SwupHooksManager {
 
 	/**
 	 * history:popstate 钩子
-	 * 浏览器前进/后退时也启用 View Transitions（避开系统自带手势过渡）
+	 * 浏览器前进/后退时保存当前页滚动高度、记录目标历史条目滚动高度，
+	 * 同时启用 View Transitions（避开系统自带手势过渡）。
 	 */
 	private registerHistoryPopstateHook(): void {
 		window.swup!.hooks.before(
@@ -92,17 +237,55 @@ export class SwupHooksManager {
 				const visit = arg as VisitObject;
 				const event = (ctx as { event?: PopStateEvent } | undefined)
 					?.event;
+
+				// 在离开当前页前保存其滚动高度（供前进/再次返回时恢复）
+				this.saveScrollPosition(
+					this.activeHistoryIndex,
+					this.activeUrlKey,
+				);
+
+				// 目标历史条目的滚动高度：优先按 history.state.index 精确匹配，
+				// 并按当前壁纸模式的内容区起点补偿偏移，避免跨横幅/非横幅模式退栈错位
+				const targetIndex =
+					this.getHistoryIndex(event?.state) ??
+					this.getHistoryIndex(window.history.state);
+				const targetUrlKey = this.getUrlKey(visit.to.url);
+				let saved: SavedScrollPosition | undefined;
 				if (
-					visit.animation &&
-					typeof document.startViewTransition === "function" &&
-					!event?.hasUAVisualTransition &&
-					!window.matchMedia("(prefers-reduced-motion: reduce)")
-						.matches
+					targetIndex !== null &&
+					this.scrollPositionsByIndex.has(targetIndex)
 				) {
-					visit.animation.animate = true;
-					visit.animation.native = true;
-					if (visit.scroll) {
-						visit.scroll.reset = true;
+					saved = this.scrollPositionsByIndex.get(targetIndex);
+				} else if (this.scrollPositionsByUrl.has(targetUrlKey)) {
+					saved = this.scrollPositionsByUrl.get(targetUrlKey);
+				}
+				const targetY = this.resolveTargetScrollY(saved, visit.to.url);
+				this.pendingPopstateScrollByVisit.set(visit, targetY);
+
+				if (visit.scroll) {
+					visit.scroll.reset = false;
+				}
+
+				this.syncAnimationModeClass();
+				const reducedMotion = window.matchMedia(
+					"(prefers-reduced-motion: reduce)",
+				).matches;
+				if (visit.animation) {
+					if (event?.hasUAVisualTransition || reducedMotion) {
+						visit.animation.animate = false;
+						visit.animation.native = false;
+					} else if (this.isBannerMode()) {
+						// 横幅模式禁用 View Transitions，走旧的 island 过渡并保留高度过渡
+						visit.animation.animate = true;
+						visit.animation.native = false;
+					} else if (
+						typeof document.startViewTransition === "function"
+					) {
+						visit.animation.animate = true;
+						visit.animation.native = true;
+					} else {
+						visit.animation.animate = true;
+						visit.animation.native = false;
 					}
 				}
 			},
@@ -166,6 +349,18 @@ export class SwupHooksManager {
 				}
 			},
 		);
+		window.swup!.hooks.replace("scroll:top", (arg: unknown, ctx: unknown) => {
+			const targetY = this.getPendingScrollY(arg);
+			if (targetY !== null) {
+				this.restoreScrollPosition(targetY);
+				return false;
+			}
+			const options =
+				(ctx as { options?: ScrollToOptions } | undefined)?.options ??
+				{};
+			window.scrollTo({ top: 0, left: 0, ...options });
+			return true;
+		});
 	}
 
 	/**
@@ -187,8 +382,9 @@ export class SwupHooksManager {
 	 * 处理内容替换后的初始化
 	 */
 	private registerContentReplaceHook(): void {
-		window.swup!.hooks.on("content:replace", async () => {
+		window.swup!.hooks.on("content:replace", async (arg: unknown) => {
 			this.clearCache();
+			const targetY = this.getPendingScrollY(arg);
 
 			if (this.isCurrentVisitNative) {
 				const isHomePage = pathsEqual(
@@ -201,8 +397,16 @@ export class SwupHooksManager {
 				this.handleBannerTextVisibility(isHomePage);
 				this.handleMobileBannerVisibility(isHomePage);
 
+				// 在新快照截取与 applyIncomingState() 之前就将视口瞬时定位到目标高度
+				//（普通跳转为 0，退栈为原 y），避免高滚动位置切换到短页面时产生硬拖拽，
+				// 并确保新快照里的导航栏材质与共享元素视口位置一步到位。
+				this.restoreScrollPosition(targetY ?? 0);
+				window.dispatchEvent(new Event("navbar:sync"));
+
 				const coverImg = this.postViewTransition.applyIncomingState();
 				await this.postViewTransition.waitForCoverReady(coverImg);
+				this.restoreScrollPosition(targetY ?? 0);
+				window.dispatchEvent(new Event("navbar:sync"));
 				// Defer non-snapshot work so the View Transition starts immediately
 				// and stays on the compositor without main-thread contention.
 				return;
@@ -210,16 +414,17 @@ export class SwupHooksManager {
 
 			this.syncRouteShell(window.location.pathname);
 
-			// 初始化新页面的图片、公式、滚动条和 TOC
-			await this.handlers.initFancybox?.();
+			if (targetY !== null) {
+				this.restoreScrollPosition(targetY);
+				window.dispatchEvent(new Event("navbar:sync"));
+			}
+
+			// 不阻塞 island 淡入：重初始化放到下一帧/异步执行，避免新内容长时间停在 opacity: 0 空白状态
 			this.handlers.checkKatex?.();
 			this.handlers.initCustomScrollbar?.();
-
-			// 处理 TOC 重新初始化
 			this.handleTOCReinit();
-
-			// 重新初始化 semifull 模式滚动检测
 			this.reinitSemifullScrollDetection();
+			void this.handlers.initFancybox?.();
 		});
 	}
 
@@ -230,11 +435,29 @@ export class SwupHooksManager {
 	private registerVisitStartHook(): void {
 		window.swup!.hooks.on("visit:start", (arg: unknown) => {
 			const visit = arg as VisitObject;
+			this.activeVisit = visit;
+			const isPopstate = Boolean(visit.history?.popstate);
+
+			// 非 popstate（普通点击跳转/swup.navigate）时，记录离开页面的滚动高度
+			if (!isPopstate) {
+				const fromIndex =
+					this.getHistoryIndex(window.history.state) ??
+					this.activeHistoryIndex;
+				const fromUrlKey = this.getUrlKey(
+					visit.from?.url ?? window.location.href,
+				);
+				this.saveScrollPosition(fromIndex, fromUrlKey);
+			}
+
 			const reducedMotion = window.matchMedia(
 				"(prefers-reduced-motion: reduce)",
 			).matches;
-			if (reducedMotion && visit.animation) {
-				visit.animation.native = false;
+			this.syncAnimationModeClass();
+			if (visit.animation) {
+				if (reducedMotion || this.isBannerMode()) {
+					// 横幅模式强制走旧的 island 过渡；其他模式保留 View Transitions
+					visit.animation.native = false;
+				}
 			}
 
 			this.isCurrentVisitNative =
@@ -267,18 +490,29 @@ export class SwupHooksManager {
 	 * 处理页面视图显示
 	 */
 	private registerPageViewHook(): void {
-		window.swup!.hooks.on("page:view", () => {
+		window.swup!.hooks.on("page:view", (arg: unknown) => {
+			const targetY = this.getPendingScrollY(arg);
+			const isRestoringPopstate = targetY !== null;
+
 			if (!this.isCurrentVisitNative) {
 				this.syncRouteShell(window.location.pathname);
 				// 扩展页面高度（View Transitions 模式下无需 300vh 撑高）
 				this.extendPageHeight(false);
 			}
 
-			// 滚动到页面顶部并同步导航栏区域状态
-			window.scrollTo({
-				top: 0,
-				behavior: "instant",
-			});
+			// 更新当前激活的历史条目索引（此时 Swup 已完成 pushState/popstate）
+			this.syncActiveHistoryState();
+
+			if (isRestoringPopstate) {
+				// 退栈返回：确保停留在目标高度，不回到顶部
+				this.restoreScrollPosition(targetY);
+			} else {
+				// 普通跳转：瞬时回到页面顶部
+				window.scrollTo({
+					top: 0,
+					behavior: "instant",
+				});
+			}
 			window.dispatchEvent(new Event("navbar:sync"));
 
 			// 同步主题状态
@@ -294,16 +528,33 @@ export class SwupHooksManager {
 	 * 处理页面访问结束时的清理
 	 */
 	private registerVisitEndHook(): void {
-		const finishVisit = () => {
+		const finishVisit = (arg: unknown) => {
+			const endedVisit = arg as VisitObject | undefined;
+			if (
+				endedVisit &&
+				this.activeVisit &&
+				endedVisit !== this.activeVisit
+			) {
+				return;
+			}
 			this.postViewTransition.cleanup();
 			this.isCurrentVisitNative = false;
+			this.activeVisit = null;
 		};
 
 		window.swup!.hooks.on("visit:abort", finishVisit);
 		window.swup!.hooks.on("visit:fail", finishVisit);
-		window.swup!.hooks.on("visit:end", (_visit: unknown) => {
+		window.swup!.hooks.on("visit:end", (arg: unknown) => {
+			const endedVisit = arg as VisitObject | undefined;
+			if (
+				endedVisit &&
+				this.activeVisit &&
+				endedVisit !== this.activeVisit
+			) {
+				return;
+			}
 			const wasNative = this.isCurrentVisitNative;
-			finishVisit();
+			finishVisit(arg);
 
 			if (wasNative) {
 				this.handlers.checkKatex?.();

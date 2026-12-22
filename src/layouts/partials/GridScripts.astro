@@ -291,6 +291,10 @@ const {
 				body.classList.add("no-banner-mode");
 				break;
 		}
+		document.documentElement.classList.toggle(
+			"swup-island-mode",
+			wallpaperMode === "banner",
+		);
 
 		// 立即应用布局模式（正文位置完全由响应式 CSS 与 body 模式类控制）。
 		// 使用 requestAnimationFrame 确保 DOM 准备好
@@ -336,6 +340,10 @@ const {
 	function applyWallpaperMode() {
 		const wallpaperMode =
 			localStorage.getItem("wallpaperMode") || defaultWallpaperMode;
+		document.documentElement.classList.toggle(
+			"swup-island-mode",
+			wallpaperMode === "banner",
+		);
 		const previousWallpaperMode = activeWallpaperMode;
 		activeWallpaperMode = wallpaperMode;
 		const wallpaperModeTransitioning =
