@@ -11,7 +11,7 @@ export type PostVtPart = (typeof POST_VT_PARTS)[number];
 
 const VT_ROOT_CLASS = "is-swup-view-transition";
 const VT_SETTLED_ATTR = "data-vt-settled";
-const COVER_DECODE_TIMEOUT_MS = 400;
+const COVER_DECODE_TIMEOUT_MS = 120;
 
 export interface PostVtVisit {
 	from?: {

@@ -189,25 +189,29 @@ export class SwupHooksManager {
 	private registerContentReplaceHook(): void {
 		window.swup!.hooks.on("content:replace", async () => {
 			this.clearCache();
-			this.syncRouteShell(window.location.pathname);
 
 			if (this.isCurrentVisitNative) {
 				const isHomePage = pathsEqual(
 					window.location.pathname,
 					url("/"),
 				);
+				this.handleBodyClass(isHomePage);
+				this.handleTopRowState(isHomePage);
+				this.handleNavbarState(isHomePage, false);
 				this.handleBannerTextVisibility(isHomePage);
 				this.handleMobileBannerVisibility(isHomePage);
 
 				const coverImg = this.postViewTransition.applyIncomingState();
 				await this.postViewTransition.waitForCoverReady(coverImg);
-				// Avoid delaying the View Transition snapshot on Fancybox chunk load.
-				void this.handlers.initFancybox?.();
-			} else {
-				// 初始化新页面的图片、公式、滚动条和 TOC
-				await this.handlers.initFancybox?.();
+				// Defer non-snapshot work so the View Transition starts immediately
+				// and stays on the compositor without main-thread contention.
+				return;
 			}
 
+			this.syncRouteShell(window.location.pathname);
+
+			// 初始化新页面的图片、公式、滚动条和 TOC
+			await this.handlers.initFancybox?.();
 			this.handlers.checkKatex?.();
 			this.handlers.initCustomScrollbar?.();
 
@@ -264,10 +268,9 @@ export class SwupHooksManager {
 	 */
 	private registerPageViewHook(): void {
 		window.swup!.hooks.on("page:view", () => {
-			this.syncRouteShell(window.location.pathname);
-
-			// 扩展页面高度（View Transitions 模式下无需 300vh 撑高）
 			if (!this.isCurrentVisitNative) {
+				this.syncRouteShell(window.location.pathname);
+				// 扩展页面高度（View Transitions 模式下无需 300vh 撑高）
 				this.extendPageHeight(false);
 			}
 
@@ -299,7 +302,17 @@ export class SwupHooksManager {
 		window.swup!.hooks.on("visit:abort", finishVisit);
 		window.swup!.hooks.on("visit:fail", finishVisit);
 		window.swup!.hooks.on("visit:end", (_visit: unknown) => {
+			const wasNative = this.isCurrentVisitNative;
 			finishVisit();
+
+			if (wasNative) {
+				this.handlers.checkKatex?.();
+				this.handlers.initCustomScrollbar?.();
+				this.handleTOCReinit();
+				this.reinitSemifullScrollDetection();
+				void this.handlers.initFancybox?.();
+			}
+
 			setTimeout(() => {
 				// 隐藏高度扩展元素
 				this.extendPageHeight(true);
@@ -423,12 +436,18 @@ export class SwupHooksManager {
 	/**
 	 * 处理 Navbar 状态
 	 */
-	private handleNavbarState(isHomePage: boolean): void {
+	private handleNavbarState(
+		isHomePage: boolean,
+		reinitScroll = true,
+	): void {
 		const navbar = this.getCachedElement(SWUP_SELECTORS.navbar);
 		if (navbar) {
 			navbar.setAttribute("data-is-home", isHomePage.toString());
 
-			if (typeof window.initSemifullScrollDetection === "function") {
+			if (
+				reinitScroll &&
+				typeof window.initSemifullScrollDetection === "function"
+			) {
 				window.initSemifullScrollDetection();
 			}
 		}

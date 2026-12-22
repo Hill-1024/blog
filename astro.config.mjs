@@ -39,11 +39,11 @@ export default defineConfig({
 	trailingSlash: "always",
 
 	output: "static",
-	// The shared layout emits many small component stylesheets. Inline them in
-	// the HTML so the first paint does not wait on a chain of render-blocking
-	// requests; the generated page is still minified by Astro/Vite.
+	// Keep stylesheets external so Vite shares one cached bundle across pages.
+	// With inlineStylesheets: "always", SwupHeadPlugin had to remove and re-parse
+	// a 200-250KB inline <style> tag on every home <-> article navigation.
 	build: {
-		inlineStylesheets: "always",
+		inlineStylesheets: "auto",
 	},
 
 	integrations: [
@@ -62,11 +62,15 @@ export default defineConfig({
 			// 保留页面级脚本重跑（评论、加密文章等依赖它），持久化脚本用
 			// data-swup-ignore-script 避免导航时重复注册全局监听器。
 			reloadScripts: true,
-			preload: false, // 禁用预加载以提升性能
+			preload: { hover: true, visible: false },
 			accessibility: true,
 			updateHead:
 				process.env.NODE_ENV === "production"
-					? true
+					? {
+							awaitAssets: true,
+							persistTags:
+								'link[rel="stylesheet"]:not([data-dynamic-stylesheet])',
+						}
 					: {
 							awaitAssets: true,
 							persistTags: 'link[rel="stylesheet"], style',
