@@ -1,12 +1,12 @@
 /* 动画增强样式 - 参考 yukina 主题优化 */
 
-/* 页面切换状态类 */
-html.is-leaving .transition-leaving {
+/* 页面切换状态类（仅非 View Transitions 降级路径生效） */
+html:not(.swup-native).is-leaving .transition-leaving {
   transform: translateY(-1rem);
   opacity: 0;
 }
 
-html.is-entering .transition-main {
+html:not(.swup-native).is-entering .transition-main {
   transform: translateY(1.5rem);
   opacity: 0;
 }

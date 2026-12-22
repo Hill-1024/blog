@@ -16,6 +16,7 @@ interface Props {
 	media?: string;
 	width?: number;
 	height?: number;
+	vtPart?: string;
 }
 
 import { Image as AstroImage } from "astro:assets";
@@ -36,6 +37,7 @@ const {
 	media,
 	width,
 	height,
+	vtPart,
 } = Astro.props;
 const className = Astro.props.class;
 
@@ -82,7 +84,11 @@ const transparentPixel =
 	"data:image/gif;base64,R0lGODlhAQABAIAAAAAAAP///ywAAAAAAQABAAACAUwAOw==";
 ---
 
-<div id={id} class:list={[className, "overflow-hidden relative"]}>
+<div
+	id={id}
+	class:list={[className, "overflow-hidden relative"]}
+	data-vt-part={vtPart}
+>
 	<div
 		class="transition absolute inset-0 dark:bg-black/10 pointer-events-none"
 	>

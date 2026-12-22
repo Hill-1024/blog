@@ -14,7 +14,15 @@ declare global {
 	interface Swup {
 		hooks: {
 			on: (event: string, handler: (...args: unknown[]) => void) => void;
+			before: (
+				event: string,
+				handler: (...args: unknown[]) => void,
+			) => void;
 			off: (event: string, handler: (...args: unknown[]) => void) => void;
+		};
+		cache?: {
+			get: (url: string) => { url: string; html: string } | undefined;
+			has: (url: string) => boolean;
 		};
 		navigate?: (url: string, options?: { history?: boolean }) => void;
 		preload?: (url: string) => Promise<void>;

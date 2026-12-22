@@ -62,13 +62,13 @@ export class SwupManager {
 		const transitionEffect = getTransitionEffect();
 		transitionEffect.applyConfig();
 
+		// 立即注册 Swup 钩子，避免动态导入 PanelHandler 期间错过首次点击或 swup:enable
+		this.initSwupHooks();
+
 		await this.initPanelHandler();
 
 		// 设置 Sakura 特效
 		this.setupSakura();
-
-		// 初始化 Swup 钩子
-		this.initSwupHooks();
 
 		// 初始化返回顶部处理器
 		initBackToTopHandler(this.bannerEnabled);
@@ -129,11 +129,15 @@ export class SwupManager {
 			this.hooksManager.registerHooks();
 		} else {
 			// 监听 Swup 就绪事件
-			document.addEventListener("swup:enable", () => {
-				if (this.hooksManager) {
-					this.hooksManager.registerHooks();
-				}
-			});
+			document.addEventListener(
+				"swup:enable",
+				() => {
+					if (this.hooksManager) {
+						this.hooksManager.registerHooks();
+					}
+				},
+				{ once: true },
+			);
 
 			// 监听 DOM 加载（确保首屏也能加载优化组件）
 			if (document.readyState === "loading") {

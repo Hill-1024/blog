@@ -4,6 +4,10 @@
  */
 
 import { pathsEqual, url } from "../../utils/url-utils";
+import {
+	PostViewTransitionController,
+	type PostVtVisit,
+} from "../effects/post-view-transition";
 import type { FancyboxHandler } from "../handlers/fancybox-handler";
 import type { ScrollHandler } from "../handlers/scroll-handler";
 import {
@@ -24,11 +28,7 @@ export interface SwupHookHandlers {
 }
 
 // 访问对象类型
-interface VisitObject {
-	to: {
-		url: string;
-	};
-}
+type VisitObject = PostVtVisit;
 
 /**
  * Swup 钩子管理器
@@ -36,6 +36,8 @@ interface VisitObject {
  */
 export class SwupHooksManager {
 	private handlers: SwupHookHandlers;
+	private postViewTransition = new PostViewTransitionController();
+	private isCurrentVisitNative = false;
 
 	private cachedElements: Map<string, Element | null> = new Map();
 
@@ -69,11 +71,101 @@ export class SwupHooksManager {
 		if (!window.swup) {
 			return;
 		}
+		this.registerHistoryPopstateHook();
 		this.registerLinkClickHook();
+		this.registerAnimationHooks();
+		this.registerScrollTopHook();
 		this.registerContentReplaceHook();
 		this.registerVisitStartHook();
 		this.registerPageViewHook();
 		this.registerVisitEndHook();
+	}
+
+	/**
+	 * history:popstate 钩子
+	 * 浏览器前进/后退时也启用 View Transitions（避开系统自带手势过渡）
+	 */
+	private registerHistoryPopstateHook(): void {
+		window.swup!.hooks.before(
+			"history:popstate",
+			(arg: unknown, ctx: unknown) => {
+				const visit = arg as VisitObject;
+				const event = (ctx as { event?: PopStateEvent } | undefined)
+					?.event;
+				if (
+					visit.animation &&
+					typeof document.startViewTransition === "function" &&
+					!event?.hasUAVisualTransition &&
+					!window.matchMedia("(prefers-reduced-motion: reduce)")
+						.matches
+				) {
+					visit.animation.animate = true;
+					visit.animation.native = true;
+					if (visit.scroll) {
+						visit.scroll.reset = true;
+					}
+				}
+			},
+		);
+	}
+
+	/**
+	 * 动画阶段钩子
+	 * 在 View Transitions 模式下跳过旧的 CSS 淡出/淡入等待，
+	 * 并在旧快照截取前激活目标文章的 view-transition-name。
+	 */
+	private registerAnimationHooks(): void {
+		window.swup!.hooks.on("animation:out:start", (arg: unknown) => {
+			const visit = arg as VisitObject;
+			if (this.postViewTransition.shouldUseNativeTransition(visit)) {
+				this.isCurrentVisitNative = true;
+				this.postViewTransition.activateForVisit(visit);
+			}
+		});
+
+		window.swup!.hooks.before(
+			"animation:out:await",
+			(arg: unknown, ctx: unknown) => {
+				const visit = arg as VisitObject;
+				if (
+					ctx &&
+					this.postViewTransition.shouldUseNativeTransition(visit)
+				) {
+					(ctx as { skip: boolean }).skip = true;
+				}
+			},
+		);
+
+		window.swup!.hooks.before(
+			"animation:in:await",
+			(arg: unknown, ctx: unknown) => {
+				const visit = arg as VisitObject;
+				if (
+					ctx &&
+					this.postViewTransition.shouldUseNativeTransition(visit)
+				) {
+					(ctx as { skip: boolean }).skip = true;
+				}
+			},
+		);
+	}
+
+	/**
+	 * scroll:top 钩子
+	 * View Transitions 截取新快照前必须瞬时回到顶部，避免 html smooth scroll 干扰
+	 */
+	private registerScrollTopHook(): void {
+		window.swup!.hooks.before(
+			"scroll:top",
+			(_arg: unknown, ctx: unknown) => {
+				if (this.isCurrentVisitNative && ctx) {
+					const args = ctx as { options?: ScrollToOptions };
+					if (args.options) {
+						args.options.behavior = "instant";
+					}
+				}
+			},
+		);
 	}
 
 	/**
@@ -99,8 +191,23 @@ export class SwupHooksManager {
 			this.clearCache();
 			this.syncRouteShell(window.location.pathname);
 
-			// 初始化新页面的图片、公式、滚动条和 TOC
-			await this.handlers.initFancybox?.();
+			if (this.isCurrentVisitNative) {
+				const isHomePage = pathsEqual(
+					window.location.pathname,
+					url("/"),
+				);
+				this.handleBannerTextVisibility(isHomePage);
+				this.handleMobileBannerVisibility(isHomePage);
+
+				const coverImg = this.postViewTransition.applyIncomingState();
+				await this.postViewTransition.waitForCoverReady(coverImg);
+				// Avoid delaying the View Transition snapshot on Fancybox chunk load.
+				void this.handlers.initFancybox?.();
+			} else {
+				// 初始化新页面的图片、公式、滚动条和 TOC
+				await this.handlers.initFancybox?.();
+			}
+
 			this.handlers.checkKatex?.();
 			this.handlers.initCustomScrollbar?.();
 
@@ -119,19 +226,32 @@ export class SwupHooksManager {
 	private registerVisitStartHook(): void {
 		window.swup!.hooks.on("visit:start", (arg: unknown) => {
 			const visit = arg as VisitObject;
+			const reducedMotion = window.matchMedia(
+				"(prefers-reduced-motion: reduce)",
+			).matches;
+			if (reducedMotion && visit.animation) {
+				visit.animation.native = false;
+			}
+
+			this.isCurrentVisitNative =
+				this.postViewTransition.shouldUseNativeTransition(visit);
+
 			// 清理上一页的 Fancybox
 			this.handlers.cleanupFancybox?.();
 
-			// 处理页面状态
-			const isHomePage = pathsEqual(visit.to.url, url("/"));
-			this.handleBodyClass(isHomePage);
-			this.handleTopRowState(isHomePage);
-			this.handleBannerTextVisibility(isHomePage);
-			this.handleMobileBannerVisibility(isHomePage);
-			this.handleNavbarState(isHomePage);
+			// View Transitions 模式下延迟到 content:replace（startViewTransition 回调内）
+			// 再切换外壳与 banner 高度，确保旧快照不被提前修改、新快照直接落在最终位置。
+			if (!this.isCurrentVisitNative) {
+				const isHomePage = pathsEqual(visit.to.url, url("/"));
+				this.handleBodyClass(isHomePage);
+				this.handleTopRowState(isHomePage);
+				this.handleBannerTextVisibility(isHomePage);
+				this.handleMobileBannerVisibility(isHomePage);
+				this.handleNavbarState(isHomePage);
 
-			// 扩展页面高度防止滚动动画跳跃
-			this.extendPageHeight(false);
+				// 扩展页面高度防止滚动动画跳跃
+				this.extendPageHeight(false);
+			}
 
 			// 隐藏 TOC
 			this.hideTOC();
@@ -146,8 +266,10 @@ export class SwupHooksManager {
 		window.swup!.hooks.on("page:view", () => {
 			this.syncRouteShell(window.location.pathname);
 
-			// 扩展页面高度
-			this.extendPageHeight(false);
+			// 扩展页面高度（View Transitions 模式下无需 300vh 撑高）
+			if (!this.isCurrentVisitNative) {
+				this.extendPageHeight(false);
+			}
 
 			// 滚动到页面顶部并同步导航栏区域状态
 			window.scrollTo({
@@ -169,7 +291,15 @@ export class SwupHooksManager {
 	 * 处理页面访问结束时的清理
 	 */
 	private registerVisitEndHook(): void {
+		const finishVisit = () => {
+			this.postViewTransition.cleanup();
+			this.isCurrentVisitNative = false;
+		};
+
+		window.swup!.hooks.on("visit:abort", finishVisit);
+		window.swup!.hooks.on("visit:fail", finishVisit);
 		window.swup!.hooks.on("visit:end", (_visit: unknown) => {
+			finishVisit();
 			setTimeout(() => {
 				// 隐藏高度扩展元素
 				this.extendPageHeight(true);

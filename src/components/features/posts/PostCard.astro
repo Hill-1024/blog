@@ -29,6 +29,7 @@ const {
 
 const url = getPostUrl(entry);
 const hasCover = image !== undefined && image !== null && image !== "";
+const hasDescription = Boolean(description && description.trim().length > 0);
 const coverWidth = "28%";
 
 const { remarkPluginFrontmatter } = await render(entry);
@@ -40,6 +41,8 @@ const { remarkPluginFrontmatter } = await render(entry);
 		className,
 	]}
 	style={style}
+	data-vt-post={entry.id}
+	data-vt-url={url}
 >
 	<div
 		class:list={[
@@ -69,7 +72,9 @@ const { remarkPluginFrontmatter } = await render(entry);
 						/>
 					)
 				}
-				{title}
+				<span data-vt-part="title" class="inline-block max-w-full align-top">
+					{title}
+				</span>
 				{
 					encrypted && password && (
 						<Icon
@@ -103,6 +108,7 @@ const { remarkPluginFrontmatter } = await render(entry);
 		/>
 
 		<div
+			data-vt-part={hasDescription ? "description" : undefined}
 			class="mb-3.5 line-clamp-2 leading-relaxed text-75 transition md:line-clamp-1 md:pr-4"
 		>
 			{description || remarkPluginFrontmatter.excerpt}
@@ -155,9 +161,10 @@ const { remarkPluginFrontmatter } = await render(entry);
 					src={image}
 					basePath={getFileDirFromPath(entry.filePath || "")}
 					alt="Cover Image of the Post"
-					class="w-full h-full"
+					class="w-full h-full rounded-xl"
 					widths={[200, 320, 480, 640]}
 					sizes="(max-width: 768px) calc(100vw - 3rem), (max-width: 1200px) 50vw, 22vw"
+					vtPart="cover"
 				/>
 			</a>
 		)

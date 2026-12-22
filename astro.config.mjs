@@ -52,6 +52,7 @@ export default defineConfig({
 		}),
 		swup({
 			theme: false,
+			native: true,
 			animationClass: "transition-swup-",
 			containers: ["main"],
 			smoothScrolling: false, // 禁用平滑滚动以提升性能，避免与锚点导航冲突

@@ -172,6 +172,9 @@ if (profileConfig.avatar) {
 
 // 判断是否为加密文章
 const isEncrypted = !!(entry.data.encrypted && entry.data.password);
+const hasDescription = Boolean(
+	entry.data.description && entry.data.description.trim().length > 0,
+);
 
 const jsonLd = {
 	"@context": "https://schema.org",
@@ -216,6 +219,7 @@ const jsonLd = {
 	>
 		<div
 			id="post-container"
+			data-vt-post={entry.id}
 			class:list={[
 				"card-base z-10 px-6 md:px-9 pt-6 pb-4 relative w-full ",
 				{},
@@ -251,9 +255,25 @@ const jsonLd = {
                     md:before:w-1 before:h-5 before:rounded-md before:bg-[var(--primary)]
                     before:absolute before:top-[0.75rem] before:left-[-1.125rem]"
 				>
-					{entry.data.title}
+					<span
+						data-vt-part="title"
+						class="inline-block max-w-full align-top"
+					>
+						{entry.data.title}
+					</span>
 				</h1>
 			</div>
+
+			{
+				hasDescription && (
+					<p
+						data-vt-part="description"
+						class="mb-4 text-base leading-relaxed text-75 onload-animation"
+					>
+						{entry.data.description}
+					</p>
+				)
+			}
 
 			<!-- metadata -->
 			<div class="onload-animation">
@@ -288,6 +308,9 @@ const jsonLd = {
 							class="mb-8 rounded-xl banner-container onload-animation"
 							widths={[640, 1024, 1536, 2048]}
 							sizes="(max-width: 768px) 100vw, (max-width: 1200px) 80vw, 1200px"
+							loading="eager"
+							fetchpriority="high"
+							vtPart="cover"
 						/>
 					</>
 				)
