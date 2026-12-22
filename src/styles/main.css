@@ -159,16 +159,16 @@ body {
     will-change: auto !important;
   }
 
-  /* 主题切换时临时隐藏代码块以提升性能 */
-  /* 这个行为可以通过配置文件中的 expressiveCodeConfig.hideDuringThemeTransition 控制 */
-  .is-theme-transitioning .expressive-code {
+  /* 主题切换时临时隐藏代码块以提升性能（仅非 View Transitions 降级路径；
+     VT 快照模式下隐藏会把可见代码块直接挖成空白方块） */
+  .is-theme-transitioning:not(.use-view-transition) .expressive-code {
     content-visibility: hidden !important;
     /* 避免闪烁 */
     opacity: 0.99;
   }
 
   /* 当禁用隐藏代码块功能时（通过JavaScript动态控制） */
-  .is-theme-transitioning .expressive-code:not(.hide-during-transition) {
+  .is-theme-transitioning:not(.use-view-transition) .expressive-code:not(.hide-during-transition) {
     /* 保持代码块可见，但禁用过渡效果 */
     content-visibility: visible !important;
     opacity: 1 !important;

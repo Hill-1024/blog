@@ -99,6 +99,9 @@ class ThemeOptimizer {
 		const isTransitioning = document.documentElement.classList.contains(
 			"is-theme-transitioning",
 		);
+		const useViewTransition = document.documentElement.classList.contains(
+			"use-view-transition",
+		);
 
 		codeBlocks.forEach((block) => {
 			if (this.hideCodeBlocksDuringTransition) {
@@ -107,7 +110,7 @@ class ThemeOptimizer {
 				block.classList.remove("hide-during-transition");
 			}
 
-			if (isTransitioning) {
+			if (isTransitioning && !useViewTransition) {
 				if (this.hideCodeBlocksDuringTransition) {
 					block.style.setProperty(
 						"content-visibility",
