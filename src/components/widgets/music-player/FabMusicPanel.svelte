@@ -120,8 +120,8 @@
 <style>
 	.fab-music-panel {
 		border-radius: 1.25rem;
-		backdrop-filter: blur(12px);
 		-webkit-backdrop-filter: blur(12px);
+		backdrop-filter: blur(12px);
 		border: 1px solid color-mix(in srgb, var(--line-color) 65%, transparent);
 		box-shadow: 0 10px 28px rgba(15, 23, 42, 0.08);
 	}

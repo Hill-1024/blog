@@ -407,8 +407,8 @@
 
 		:global(.orb-player) {
 			position: relative;
-			backdrop-filter: blur(10px);
 			-webkit-backdrop-filter: blur(10px);
+			backdrop-filter: blur(10px);
 		}
 
 		:global(.orb-player::before) {

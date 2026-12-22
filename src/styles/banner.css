@@ -168,8 +168,8 @@ body.wallpaper-transparent #toc-inner-wrapper:has(table-of-contents[data-loaded=
   border-radius: var(--radius-large);
   background: var(--card-bg-transparent) !important;
   box-shadow: var(--shadow-lg);
-  backdrop-filter: blur(12px) !important;
   -webkit-backdrop-filter: blur(12px) !important;
+  backdrop-filter: blur(12px) !important;
 }
 
 #toc-wrapper.toc-hide,
