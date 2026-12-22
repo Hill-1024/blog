@@ -1,6 +1,6 @@
 # Hill Blog
 
-[中文](./README.md) | English | [日本語](./README.ja.md)
+[中文](./README.md) | English
 
 <img align="right" src="logo.png" width="160" alt="Blog logo">
 
