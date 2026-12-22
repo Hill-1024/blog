@@ -68,8 +68,7 @@ export default defineConfig({
 				process.env.NODE_ENV === "production"
 					? {
 							awaitAssets: true,
-							persistTags:
-								'link[rel="stylesheet"]:not([data-dynamic-stylesheet])',
+							persistTags: 'link[rel="stylesheet"]',
 						}
 					: {
 							awaitAssets: true,
