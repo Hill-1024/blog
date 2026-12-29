@@ -1,7 +1,7 @@
 @reference "tailwindcss";
 
 .custom-md {
-  --markdown-font-sans: ui-sans-serif, system-ui, -apple-system, BlinkMacSystemFont, "PingFang SC", "Hiragino Sans GB", "Microsoft YaHei", "Noto Sans CJK SC", "Noto Sans SC", Arial, sans-serif;
+  --markdown-font-sans: var(--font-sans);
   --markdown-font-mono: var(--code-font-family, "JetBrains Mono Variable", "JetBrains Mono", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "Liberation Mono", "Courier New", monospace);
 
   width: 100%;

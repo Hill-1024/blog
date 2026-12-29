@@ -220,17 +220,17 @@ export const siteConfig: SiteConfig = {
     asciiFont: {
       // 英文字体 - 优先级最高
       // 指定为英文字体则无论字体包含多大范围，都只会保留 ASCII 字符子集
-      fontFamily: "GoogleSansCode[wght]",
+      fontFamily: "JetBrains Mono Variable",
       fontWeight: "400",
-      localFonts: ["GoogleSansCode[wght].ttf"],
-      enableCompress: true, // 启用字体子集优化，减少字体文件大小
+      localFonts: [],
+      enableCompress: false, // 代码字体由 @fontsource-variable/jetbrains-mono 提供
     },
     cjkFont: {
-      // 中日韩字体 - 作为回退字体
-      fontFamily: "萝莉体 第二版",
-      fontWeight: "500",
-      localFonts: ["loli.ttf"],
-      enableCompress: true, // 启用字体子集优化，减少字体文件大小
+      // 中日韩字体 - 由 @ordchaos/sarasa-ui-sc 提供，按 unicode-range 按需加载
+      fontFamily: "Sarasa UI SC",
+      fontWeight: "400",
+      localFonts: [],
+      enableCompress: false,
     },
   },
   showLastModified: false, // 控制"上次编辑"卡片显示的开关

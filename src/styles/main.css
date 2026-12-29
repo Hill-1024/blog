@@ -1,4 +1,7 @@
 @import "tailwindcss";
+@import "@ordchaos/sarasa-ui-sc/400.css";
+@import "@ordchaos/sarasa-ui-sc/600.css";
+@import "@ordchaos/sarasa-ui-sc/700.css";
 
 /* content/ 被 .gitignore 忽略，Tailwind v4 默认不会扫描其中的 Markdown。
    页面内联 HTML（如友链名片）依赖这里的工具类，需显式声明扫描源。 */
@@ -23,20 +26,11 @@
 
 /* Migrate from v3 config */
 @theme {
-  --font-sans: "Roboto", "sans-serif", ui-sans-serif, system-ui, sans-serif, "Apple Color Emoji", "Segoe UI Emoji", "Segoe UI Symbol", "Noto Color Emoji";
+  --font-sans: "JetBrains Mono Variable", "Sarasa UI SC", ui-monospace, SFMono-Regular, Menlo, Monaco, Consolas, "PingFang SC", "Microsoft YaHei", monospace;
 
   --breakpoint-md: 768px;
   --breakpoint-lg: 1280px;
   --breakpoint-xl: 1920px;
-}
-
-/* 导入 萝莉体 第二版 字体 */
-@font-face {
-  font-family: "萝莉体 第二版";
-  src: url("/assets/font/loli.ttf") format("truetype");
-  font-style: normal;
-  font-weight: 400;
-  font-display: swap;
 }
 
 /* 确保平滑滚动，并稳定滚动条宽度以避免布局左右抖动 */
@@ -47,18 +41,7 @@ html {
 }
 
 body {
-  font-family:
-    ui-sans-serif,
-    system-ui,
-    -apple-system,
-    BlinkMacSystemFont,
-    "PingFang SC",
-    "Hiragino Sans GB",
-    "Microsoft YaHei",
-    "Noto Sans CJK SC",
-    "Noto Sans SC",
-    Arial,
-    sans-serif;
+  font-family: var(--font-sans);
   line-break: strict;
   word-break: normal;
   overflow-wrap: break-word;
