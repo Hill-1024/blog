@@ -32,7 +32,8 @@ const hostname = new URL(friend.siteurl).hostname;
 					src={friend.imgurl}
 					alt={friend.title}
 					class="w-full h-full object-cover transform group-hover:scale-110 transition-transform duration-300"
-					loading="lazy"
+					loading="eager"
+					decoding="async"
 				/>
 			</div>
 

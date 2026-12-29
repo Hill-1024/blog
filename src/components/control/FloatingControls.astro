@@ -289,30 +289,43 @@ const { headings = [] } = Astro.props;
 				}
 			}
 
-			document.documentElement.style.setProperty(
-				"--fab-visible-count",
-				String(Math.max(visibleCount, 1)),
+			const container = document.querySelector(
+				".floating-controls-container",
 			);
+			const fabTargets = [
+				container,
+				document.querySelector(".music-player-fab-anchor"),
+				document.querySelector(".playlist-panel"),
+			].filter(Boolean);
+			const readTarget = container || document.documentElement;
+			const baseBottom =
+				visibleCount < totalItems && totalItems > 0
+					? parseFloat(
+							getComputedStyle(readTarget).getPropertyValue(
+								"--fab-group-base-bottom",
+							),
+						)
+					: NaN;
+			const nextVisibleCount = String(Math.max(visibleCount, 1));
+			const nextBottom =
+				visibleCount >= totalItems
+					? null
+					: !isNaN(baseBottom) && totalItems > 0
+						? 1.5 +
+							(baseBottom - 1.5) * (visibleCount / totalItems) +
+							"rem"
+						: undefined;
 
-			if (visibleCount >= totalItems) {
-				document.documentElement.style.removeProperty(
-					"--fab-group-bottom",
+			// 仅写入悬浮控件及音乐播放器锚点，避免改写 <html> 内联变量触发整页数千节点样式重算
+			for (const target of fabTargets) {
+				target.style.setProperty(
+					"--fab-visible-count",
+					nextVisibleCount,
 				);
-			} else {
-				const baseBottom = parseFloat(
-					getComputedStyle(document.documentElement).getPropertyValue(
-						"--fab-group-base-bottom",
-					),
-				);
-				if (!isNaN(baseBottom) && totalItems > 0) {
-					const minBottom = 1.5;
-					const ratio = visibleCount / totalItems;
-					const newBottom =
-						minBottom + (baseBottom - minBottom) * ratio;
-					document.documentElement.style.setProperty(
-						"--fab-group-bottom",
-						newBottom + "rem",
-					);
+				if (nextBottom === null) {
+					target.style.removeProperty("--fab-group-bottom");
+				} else if (nextBottom !== undefined) {
+					target.style.setProperty("--fab-group-bottom", nextBottom);
 				}
 			}
 		}

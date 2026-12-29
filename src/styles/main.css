@@ -186,7 +186,7 @@ body {
 
   /* 导航栏主题切换保护 - 仅在非 View Transitions 模式下禁用过渡 */
   .is-theme-transitioning:not(.use-view-transition) #navbar > .navbar-surface,
-  .is-theme-transitioning:not(.use-view-transition) #navbar > .navbar-surface::before {
+  .is-theme-transitioning:not(.use-view-transition) #navbar > .navbar-surface > .navbar-backdrop {
     transition: none !important;
     -webkit-backdrop-filter: none !important;
     backdrop-filter: none !important;

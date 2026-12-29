@@ -55,6 +55,7 @@ const iconSrcset = optimizedIconSrc !== iconSrc ? `${optimizedIconSrc} 64w` : un
 ---
 <nav id="navbar" aria-label="主导航" class="z-50 group" data-transparent-mode={navbarTransparentMode} data-is-home={isHomePage}>
     <div class:list={[className, "navbar-surface !overflow-visible max-w-[var(--page-width)] h-[4.5rem] mx-auto flex items-center justify-between px-4"]}>
+        <div class="navbar-backdrop" aria-hidden="true"></div>
         <a href={url('/')} class="btn-plain scale-animation rounded-lg h-[2.75rem] md:h-[3rem] px-3 sm:px-5 font-bold active:scale-95 shrink-0 transition-colors duration-200">
             <div class="flex flex-row items-center text-md">
 				{/* 使用navbarTitle配置或默认配置 */}
@@ -242,8 +243,15 @@ function initSemifullScrollDetection() {
         viewportWidth < 1280 &&
         (banner?.classList.contains('mobile-hide-banner') || !isHome);
 
+    const backdrop = navbar.querySelector('.navbar-backdrop');
+    const setBackdropOpacity = (value) => {
+        if (backdrop instanceof HTMLElement) {
+            backdrop.style.opacity = String(value);
+        }
+    };
+
     if (!isBannerMode || !banner || isBannerHiddenOnMobile || dynamicMode === 'none' || dynamicMode === 'semi') {
-        navbar.style.setProperty('--nav-alpha', '1');
+        setBackdropOpacity(1);
         navbar.setAttribute('data-nav-in-banner', 'false');
         navbar.classList.add('scrolled');
     } else {
@@ -255,7 +263,7 @@ function initSemifullScrollDetection() {
         const progress = Math.min(1, Math.max(0, scrollTop / leaveDistance));
         const rawAlpha = transparentMode === 'semi' ? 0.65 + 0.35 * progress : progress;
         const alpha = rawAlpha <= 0.002 ? 0 : rawAlpha >= 0.998 ? 1 : Number(rawAlpha.toFixed(3));
-        navbar.style.setProperty('--nav-alpha', String(alpha));
+        setBackdropOpacity(alpha);
         navbar.setAttribute('data-nav-in-banner', String(progress > 0 && progress < 1));
         navbar.classList.toggle('scrolled', progress >= 1);
     }

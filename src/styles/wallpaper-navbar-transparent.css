@@ -98,11 +98,10 @@ body.no-banner-mode:not(.wallpaper-transparent) #navbar,
   border-radius: var(--nav-radius);
 }
 
-/* 用伪元素承载背板背景、模糊、边框和阴影：
- * 滚动时仅改变 --nav-alpha（opacity），零布局重排、零文字重绘、零模糊核重建掉帧。
+/* 用独立的无子元素背板层承载背景、模糊、边框和阴影：
+ * 滚动时仅直接修改该叶子节点的 opacity，避免 --nav-alpha 在 #navbar 下向数百个子节点继承重算。
  */
-#navbar > .navbar-surface::before {
-  content: "";
+#navbar > .navbar-surface > .navbar-backdrop {
   position: absolute;
   inset: 0;
   z-index: -1;
@@ -117,15 +116,15 @@ body.no-banner-mode:not(.wallpaper-transparent) #navbar,
   transition: none;
 }
 
-#navbar[data-nav-in-banner="true"] > .navbar-surface::before {
+#navbar[data-nav-in-banner="true"] > .navbar-surface > .navbar-backdrop {
   will-change: opacity;
 }
 
 /* 路由切换或壁纸模式切换时平滑过渡背板状态 */
-html.is-changing #navbar > .navbar-surface::before,
-html.is-animating #navbar > .navbar-surface::before,
-html.is-rendering #navbar > .navbar-surface::before,
-body.wallpaper-mode-transition #navbar > .navbar-surface::before {
+html.is-changing #navbar > .navbar-surface > .navbar-backdrop,
+html.is-animating #navbar > .navbar-surface > .navbar-backdrop,
+html.is-rendering #navbar > .navbar-surface > .navbar-backdrop,
+body.wallpaper-mode-transition #navbar > .navbar-surface > .navbar-backdrop {
   transition:
     opacity 280ms cubic-bezier(0.22, 1, 0.36, 1),
     background-color 280ms cubic-bezier(0.22, 1, 0.36, 1),
@@ -134,10 +133,10 @@ body.wallpaper-mode-transition #navbar > .navbar-surface::before {
 }
 
 @media (prefers-reduced-motion: reduce) {
-  html.is-changing #navbar > .navbar-surface::before,
-  html.is-animating #navbar > .navbar-surface::before,
-  html.is-rendering #navbar > .navbar-surface::before,
-  body.wallpaper-mode-transition #navbar > .navbar-surface::before {
+  html.is-changing #navbar > .navbar-surface > .navbar-backdrop,
+  html.is-animating #navbar > .navbar-surface > .navbar-backdrop,
+  html.is-rendering #navbar > .navbar-surface > .navbar-backdrop,
+  body.wallpaper-mode-transition #navbar > .navbar-surface > .navbar-backdrop {
     transition: none !important;
   }
 }

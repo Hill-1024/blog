@@ -19,6 +19,7 @@ export class BackToTopHandler {
 	private backToTopInnerBtn: HTMLButtonElement | null = null;
 	private toc: HTMLElement | null = null;
 	private navbarEl: HTMLElement | null = null;
+	private navbarBackdropEl: HTMLElement | null = null;
 	private bannerEl: HTMLElement | null = null;
 	private scrollRafId: number | null = null;
 	private postTransitionTimerId: number | null = null;
@@ -62,6 +63,9 @@ export class BackToTopHandler {
 			this.backToTopBtn?.querySelector("button") ?? null;
 		this.toc = document.getElementById(SWUP_SELECTORS.tocWrapper.slice(1));
 		this.navbarEl = document.getElementById(SWUP_SELECTORS.navbar.slice(1));
+		this.navbarBackdropEl =
+			this.navbarEl?.querySelector<HTMLElement>(".navbar-backdrop") ??
+			null;
 		this.bannerEl = document.getElementById(
 			SWUP_SELECTORS.bannerWrapper.slice(1),
 		);
@@ -281,10 +285,14 @@ export class BackToTopHandler {
 		if (this.navbarEl) {
 			if (this.lastNavAlpha !== roundedAlpha) {
 				this.lastNavAlpha = roundedAlpha;
-				this.navbarEl.style.setProperty(
-					"--nav-alpha",
-					String(roundedAlpha),
-				);
+				if (this.navbarBackdropEl) {
+					this.navbarBackdropEl.style.opacity = String(roundedAlpha);
+				} else {
+					this.navbarEl.style.setProperty(
+						"--nav-alpha",
+						String(roundedAlpha),
+					);
+				}
 			}
 
 			if (this.lastNavInBanner !== inBannerZone) {
@@ -362,6 +370,7 @@ export class BackToTopHandler {
 		this.backToTopInnerBtn = null;
 		this.toc = null;
 		this.navbarEl = null;
+		this.navbarBackdropEl = null;
 		this.bannerEl = null;
 		this.cachedContentTop = null;
 		this.lastBackToTopHidden = null;
