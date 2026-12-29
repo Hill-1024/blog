@@ -1,4 +1,5 @@
 @import "tailwindcss";
+@import "@fontsource-variable/jetbrains-mono";
 @import "@ordchaos/sarasa-ui-sc/400.css";
 @import "@ordchaos/sarasa-ui-sc/600.css";
 @import "@ordchaos/sarasa-ui-sc/700.css";
